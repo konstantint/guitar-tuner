@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2d0303" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Pro Guitar Tuner — Vintage analog needle & chromatic note-wheel guitar tuner with custom tunings and reference string synth." />
+  <title>Pro Guitar Tuner</title>
+
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23450505' stroke='%23a37e7c' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%231fe61f'/%3E%3Cpath d='M25 41 L28 23 L36 23 L39 41 M26.5 33 L37.5 33' stroke='%23071407' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+
+  <!-- Optional vintage calligraphy & serif fonts with graceful local fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Crimson+Pro:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-stage">
+    <!-- Discreet Studio Control Bar above the Vintage Hardware Unit -->
+    <header class="studio-bar" aria-label="Tuner Controls">
+      <button id="mic-toggle-btn" class="studio-btn studio-btn-mic" type="button" title="Toggle Microphone Input (Space)">
+        <span class="status-dot" id="mic-status-dot"></span>
+        <span id="mic-btn-label">Start Mic</span>
+      </button>
+
+      <div class="telemetry-readout" id="telemetry-readout" aria-live="polite">
+        <span id="freq-readout" class="telemetry-freq">110.0 Hz</span>
+        <span class="telemetry-sep">·</span>
+        <span id="cents-readout" class="telemetry-cents">0.0¢</span>
+      </div>
+
+      <div class="studio-actions">
+        <button id="mode-lock-btn" class="studio-btn studio-btn-subtle" type="button" title="Auto Chromatic vs Locked String Mode">
+          <span id="mode-lock-label">Auto</span>
+        </button>
+        <button id="demo-toggle-btn" class="studio-btn studio-btn-subtle" type="button" title="Interactive Simulated Guitar Signal">
+          Demo
+        </button>
+      </div>
+    </header>
+
+    <!-- Interactive Demo / Virtual Tuning Peg Strip (hidden unless Demo Mode is active) -->
+    <div id="demo-strip" class="demo-strip hidden" aria-label="Demo Signal Generator">
+      <div class="demo-row">
+        <span class="demo-badge">SIMULATED SIGNAL</span>
+        <button id="demo-pluck-btn" class="demo-action-btn" type="button">Pluck String</button>
+        <button id="demo-autotune-btn" class="demo-action-btn" type="button">Sweep to 0¢</button>
+      </div>
+      <label class="demo-peg-control">
+        <span>Tuning Peg</span>
+        <input id="demo-detune-slider" type="range" min="-160" max="160" step="0.5" value="-24" />
+        <span id="demo-detune-val">-24.0¢</span>
+      </label>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MAIN VINTAGE TUNER DEVICE (Faithful 384x682 proportional chassis)    -->
+    <!-- =================================================================== -->
+    <main class="tuner-device" id="tuner-device">
+      <!-- UPPER ANALOG METER & NOTE WHEEL HEAD -->
+      <section class="tuner-head" aria-label="Analog Pitch Meter">
+        <div class="dial-svg-wrapper" id="dial-tap-zone" title="Click to toggle microphone">
+          <svg
+            id="tuner-dial-svg"
+            viewBox="0 0 384 252"
+            xmlns="http://www.w3.org/2000/svg"
+            role="img"
+            aria-label="Analog cent meter and digital note display"
+          >
+            <defs>
+              <!-- Top metallic rose-bronze trim gradient -->
+              <linearGradient id="grad-top-trim" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6e4847" />
+                <stop offset="45%" stop-color="#987574" />
+                <stop offset="80%" stop-color="#b59998" />
+                <stop offset="100%" stop-color="#3b0706" />
+              </linearGradient>
+
+              <!-- Mahogany / Oxblood bakelite housing gradient -->
+              <linearGradient id="grad-mahogany" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4e0706" />
+                <stop offset="35%" stop-color="#420202" />
+                <stop offset="100%" stop-color="#300101" />
+              </linearGradient>
+
+              <!-- Warm vintage backlit parchment dial face -->
+              <radialGradient id="grad-dial-parchment" cx="50%" cy="62%" r="72%" fx="50%" fy="45%">
+                <stop offset="0%" stop-color="#ebe2c1" />
+                <stop offset="58%" stop-color="#ddd3ae" />
+                <stop offset="88%" stop-color="#cfc39c" />
+                <stop offset="100%" stop-color="#bfb38e" />
+              </radialGradient>
+
+              <!-- Warm corner incandescent lamp glow (top-left & top-right) -->
+              <radialGradient id="grad-lamp-tl" cx="6%" cy="8%" r="42%">
+                <stop offset="0%" stop-color="#fffce0" stop-opacity="0.92" />
+                <stop offset="50%" stop-color="#fff8c9" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#ebe2c1" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="grad-lamp-tr" cx="94%" cy="8%" r="42%">
+                <stop offset="0%" stop-color="#fffce0" stop-opacity="0.92" />
+                <stop offset="50%" stop-color="#fff8c9" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#ebe2c1" stop-opacity="0" />
+              </radialGradient>
+
+              <!-- Beveled rose-bronze arch lip gradient -->
+              <linearGradient id="grad-arch-bevel" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7c5655" />
+                <stop offset="42%" stop-color="#b49897" />
+                <stop offset="72%" stop-color="#8b6766" />
+                <stop offset="100%" stop-color="#3a0504" />
+              </linearGradient>
+
+              <!-- 3D circular bezel outer ring around LCD -->
+              <radialGradient id="grad-dome-body" cx="50%" cy="38%" r="60%">
+                <stop offset="0%" stop-color="#691715" />
+                <stop offset="55%" stop-color="#480404" />
+                <stop offset="88%" stop-color="#340101" />
+                <stop offset="100%" stop-color="#5c2827" />
+              </radialGradient>
+
+              <!-- Inner recessed bevel ring around circular LCD -->
+              <linearGradient id="grad-lcd-recess" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#170403" />
+                <stop offset="55%" stop-color="#3b1615" />
+                <stop offset="100%" stop-color="#ad9190" />
+              </linearGradient>
+
+              <!-- Dynamic Backlit LCD radial gradient (updated via JS/CSS vars for green/amber/red/idle) -->
+              <radialGradient id="grad-lcd-screen" cx="50%" cy="46%" r="56%">
+                <stop id="lcd-stop-inner" offset="0%" stop-color="#32fa2d" />
+                <stop id="lcd-stop-mid" offset="68%" stop-color="#17dc14" />
+                <stop id="lcd-stop-outer" offset="93%" stop-color="#0a9e08" />
+                <stop id="lcd-stop-rim" offset="100%" stop-color="#064d05" />
+              </radialGradient>
+
+              <!-- 3D Glossy Maroon Stud / LED Dome gradient -->
+              <radialGradient id="grad-stud" cx="36%" cy="32%" r="65%">
+                <stop offset="0%" stop-color="#b89897" />
+                <stop offset="32%" stop-color="#7b4e4d" />
+                <stop offset="78%" stop-color="#4e1918" />
+                <stop offset="100%" stop-color="#240202" />
+              </radialGradient>
+
+              <!-- Needle Metallic Gradient -->
+              <linearGradient id="grad-needle" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#1a1918" />
+                <stop offset="45%" stop-color="#4c4944" />
+                <stop offset="65%" stop-color="#262523" />
+                <stop offset="100%" stop-color="#121110" />
+              </linearGradient>
+
+              <!-- Soft Drop Shadow for Needle on Dial Face -->
+              <filter id="filter-needle-shadow" x="-30%" y="-20%" width="160%" height="140%">
+                <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" />
+                <feComponentTransfer>
+                  <feFuncA type="linear" slope="0.32" />
+                </feComponentTransfer>
+              </filter>
+
+              <!-- Inner Frame Vignette Shadow for Dial Window -->
+              <filter id="filter-dial-inset" x="-5%" y="-5%" width="110%" height="110%">
+                <feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#1a0503" flood-opacity="0.58" />
+              </filter>
+
+              <!-- Clip path for the dial window aperture -->
+              <clipPath id="clip-dial-window">
+                <rect x="0" y="24" width="384" height="182" />
+              </clipPath>
+
+              <!-- Curved Arc Path for "Pro Guitar Tuner" Calligraphic Branding -->
+              <path id="brand-arc-path" d="M 114,200 A 78,78 0 0,1 270,200" />
+            </defs>
+
+            <!-- Top Metallic Trim & Upper Mahogany Bar -->
+            <rect x="0" y="0" width="384" height="10" fill="url(#grad-top-trim)" />
+            <rect x="0" y="10" width="384" height="14" fill="#3e0202" />
+            <line x1="0" y1="23.5" x2="384" y2="23.5" stroke="#180000" stroke-width="1.2" />
+
+            <!-- DIAL FACE WINDOW -->
+            <g clip-path="url(#clip-dial-window)">
+              <!-- Base Warm Parchment -->
+              <rect x="0" y="24" width="384" height="183" fill="url(#grad-dial-parchment)" />
+              <!-- Subtle watermark circles like vintage paper texture -->
+              <circle cx="52" cy="112" r="46" fill="#ebe3c4" opacity="0.35" />
+              <circle cx="332" cy="112" r="46" fill="#ebe3c4" opacity="0.35" />
+              <!-- Warm incandescent corner glow -->
+              <rect x="0" y="24" width="384" height="183" fill="url(#grad-lamp-tl)" />
+              <rect x="0" y="24" width="384" height="183" fill="url(#grad-lamp-tr)" />
+
+              <!-- Top inner bezel shadow inside window -->
+              <rect x="0" y="24" width="384" height="5" fill="#4f4738" opacity="0.32" />
+              <line x1="0" y1="25" x2="384" y2="25" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1" />
+
+              <!-- Subtle In-Tune Center Glow Beam (fades in when needle locks near 0) -->
+              <line id="dial-zero-beam" x1="192" y1="36" x2="192" y2="140" stroke="#26d921" stroke-width="5" stroke-linecap="round" opacity="0" />
+
+              <!-- Cent Scale Ticks & Numbers (populated precisely by JS on init) -->
+              <g id="dial-ticks-group"></g>
+
+              <!-- Curved Calligraphic "Pro Guitar Tuner" Text -->
+              <text class="dial-brand-script" dy="-3">
+                <textPath href="#brand-arc-path" startOffset="50%" text-anchor="middle">
+                  Pro Guitar Tuner
+                </textPath>
+              </text>
+
+              <!-- Bottom-Left "cent" Label & Mechanical Left/Right Stop Pins -->
+              <text x="46" y="196" class="dial-cent-label">cent</text>
+              <g class="stop-pin" transform="translate(76, 190)">
+                <circle cx="0.6" cy="0.9" r="2.2" fill="#000000" opacity="0.35" />
+                <circle cx="0" cy="0" r="2.0" fill="#23201d" />
+                <circle cx="-0.6" cy="-0.6" r="0.6" fill="#9e978e" />
+              </g>
+
+              <!-- NEEDLE DROP SHADOW (rotates synchronously with needle + slight light offset) -->
+              <g id="needle-shadow-group" filter="url(#filter-needle-shadow)" transform="translate(2.5, 3.2) rotate(0, 192, 200)">
+                <path d="M 190.4,155 L 191.0,81.5 A 3.6,3.6 0 1,1 193.0,81.5 L 193.6,155 Z" fill="#000" />
+                <circle cx="192" cy="78" r="3.7" fill="none" stroke="#000" stroke-width="1.4" />
+                <path d="M 191.2,74.3 L 192,38.5 L 192.8,74.3 Z" fill="#000" />
+              </g>
+
+              <!-- ANALOG BREGUET-STYLE NEEDLE (pivots around cx=192, cy=200) -->
+              <g id="needle-group" transform="rotate(0, 192, 200)">
+                <!-- Lower tapered steel shaft -->
+                <polygon points="190.3,156 191.1,81.6 192.9,81.6 193.7,156" fill="url(#grad-needle)" />
+                <!-- Classic Vintage Open Breguet Ring -->
+                <circle cx="192" cy="78" r="3.6" fill="#ebe2c1" fill-opacity="0.35" stroke="#272523" stroke-width="1.45" />
+                <circle cx="192" cy="78" r="2.5" fill="none" stroke="#6c675e" stroke-width="0.45" />
+                <!-- Razor-sharp upper needle pointer reaching tick arc -->
+                <polygon points="191.15,74.4 192,38 192.85,74.4" fill="#232220" />
+              </g>
+            </g>
+
+            <!-- LOWER MAHOGANY CHASSIS MASK & 3D ARCH OVER CENTER HUB -->
+            <!-- Main mahogany background below y=206 & arching smoothly at R=57 around (192,200) -->
+            <path
+              d="M 0,206 L 128,206 Q 135,206 136.2,199 A 56.5,56.5 0 0,1 247.8,199 Q 249,206 256,206 L 384,206 L 384,252 L 0,252 Z"
+              fill="url(#grad-mahogany)"
+            />
+
+            <!-- CENTER 3D CIRCULAR DOME (underneath metallic arch lip for seamless molded bezel) -->
+            <circle cx="192" cy="200" r="53.5" fill="url(#grad-dome-body)" />
+
+            <!-- Continuous 3D Rose-Bronze Metallic Arch Bevel Lip -->
+            <path
+              d="M 0,206 L 128,206 Q 135,206 136.2,199 A 56.5,56.5 0 0,1 247.8,199 Q 249,206 256,206 L 384,206"
+              fill="none"
+              stroke="#220101"
+              stroke-width="7.6"
+              stroke-linecap="butt"
+            />
+            <path
+              d="M 0,205 L 128,205 Q 134.8,205 136.2,198.2 A 56.5,56.5 0 0,1 247.8,198.2 Q 249.2,205 256,205 L 384,205"
+              fill="none"
+              stroke="url(#grad-arch-bevel)"
+              stroke-width="5.6"
+            />
+            <!-- Fine bright specular highlight along top of metallic lip & arch -->
+            <path
+              d="M 0,203.8 L 128,203.8 Q 134.5,203.8 135.9,197.3 A 57,57 0 0,1 248.1,197.3 Q 249.5,203.8 256,203.8 L 384,203.8"
+              fill="none"
+              stroke="#e0cbca"
+              stroke-width="1.1"
+              opacity="0.78"
+            />
+
+            <!-- 14 Recessed 3D Glossy Maroon Studs (7 Left, 7 Right) -->
+            <g id="chassis-studs-group">
+              <!-- Left 7 studs -->
+              <circle cx="10" cy="225" r="7.2" fill="#1f0101" /><circle cx="10" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="30" cy="225" r="7.2" fill="#1f0101" /><circle cx="30" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="50" cy="225" r="7.2" fill="#1f0101" /><circle cx="50" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="70" cy="225" r="7.2" fill="#1f0101" /><circle cx="70" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="90" cy="225" r="7.2" fill="#1f0101" /><circle cx="90" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="110" cy="225" r="7.2" fill="#1f0101" /><circle cx="110" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="130" cy="225" r="7.2" fill="#1f0101" /><circle cx="130" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <!-- Right 7 studs -->
+              <circle cx="254" cy="225" r="7.2" fill="#1f0101" /><circle cx="254" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="274" cy="225" r="7.2" fill="#1f0101" /><circle cx="274" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="294" cy="225" r="7.2" fill="#1f0101" /><circle cx="294" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="314" cy="225" r="7.2" fill="#1f0101" /><circle cx="314" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="334" cy="225" r="7.2" fill="#1f0101" /><circle cx="334" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="354" cy="225" r="7.2" fill="#1f0101" /><circle cx="354" cy="225" r="6.4" fill="url(#grad-stud)" />
+              <circle cx="374" cy="225" r="7.2" fill="#1f0101" /><circle cx="374" cy="225" r="6.4" fill="url(#grad-stud)" />
+            </g>
+
+            <!-- CENTER DIGITAL 7-SEGMENT LCD APERTURE -->
+            <g id="center-lcd-hub">
+              <!-- Bottom rim specular reflection -->
+              <path d="M 149,231 A 53,53 0 0,0 235,231" fill="none" stroke="#b59796" stroke-width="2.2" opacity="0.65" stroke-linecap="round" />
+
+              <!-- Recessed Inner Bevel Ring -->
+              <circle cx="192" cy="200" r="41.5" fill="url(#grad-lcd-recess)" />
+
+              <!-- Glowing Circular Backlit LCD Screen -->
+              <circle id="lcd-backlight-circle" cx="192" cy="200" r="38" fill="url(#grad-lcd-screen)" />
+              <!-- Subtle inner glass shadow inside LCD aperture -->
+              <circle cx="192" cy="200" r="37.5" fill="none" stroke="#031a02" stroke-opacity="0.45" stroke-width="2.2" />
+
+              <!-- Custom-Etched 7/10-Segment Digital Note + Sharp/Flat + Octave Display -->
+              <g id="lcd-segments-root"></g>
+            </g>
+          </svg>
+
+          <!-- Subtle Tap-to-Start Prompt in Bottom-Right of Dial (never blocks scale or needle!) -->
+          <button id="tap-to-start-pill" class="tap-start-pill" type="button">
+            <span class="tap-mic-icon" aria-hidden="true">🎤</span>
+            <span>Tap to tune</span>
+          </button>
+        </div>
+
+        <!-- NOTE WHEEL & SETTINGS GEAR ROW -->
+        <div class="notewheel-section">
+          <div class="notewheel-label-row">
+            <span class="notewheel-script-title">Note wheel</span>
+            <span id="input-level-meter" class="input-level-pill" title="Audio Signal Level">
+              <span id="input-level-fill" class="input-level-fill"></span>
+            </span>
+          </div>
+
+          <div class="notewheel-controls-row">
+            <!-- Recessed Cylindrical Scrolling Chromatic Note Wheel -->
+            <div class="notewheel-viewport" id="notewheel-viewport">
+              <canvas id="notewheel-canvas" aria-label="Scrolling chromatic note wheel"></canvas>
+              <!-- Cylindrical 3D Edge Vignette & Glass Sheen -->
+              <div class="notewheel-cylinder-shade" aria-hidden="true"></div>
+
+              <!-- Raised Dark Metallic Center Square Finder / Reticle with Triangle Pointer -->
+              <div class="notewheel-reticle" aria-hidden="true">
+                <svg viewBox="0 0 56 54" class="reticle-svg">
+                  <!-- Drop shadow -->
+                  <rect x="4" y="3" width="48" height="47" rx="2" fill="none" stroke="#000" stroke-opacity="0.65" stroke-width="4" />
+                  <!-- Metallic gunmetal frame -->
+                  <rect x="3" y="2" width="50" height="48" rx="1.8" fill="none" stroke="#1e1d1c" stroke-width="3.6" />
+                  <rect x="3" y="2" width="50" height="48" rx="1.8" fill="none" stroke="#8c8884" stroke-width="1.1" />
+                  <!-- Bottom center triangular pointer -->
+                  <polygon points="21,49.5 28,40.5 35,49.5" fill="#181716" stroke="#85817d" stroke-width="1" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Recessed Beveled Gear Settings / Custom Tunings Button -->
+            <button
+              id="settings-gear-btn"
+              class="gear-btn"
+              type="button"
+              aria-label="Open Tunings and Settings"
+              title="Custom Tunings &amp; Settings"
+            >
+              <svg viewBox="0 0 24 24" class="gear-icon" aria-hidden="true">
+                <path
+                  d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOWER HONEYCOMB GRILLE & INTERACTIVE GUITAR FRETBOARD -->
+      <section class="neck-section" aria-label="Guitar Fretboard and Tuning Selector">
+        <!-- Left Frosted Brushed-Silver Tuning Selector Plate (matches reference.png!) -->
+        <button
+          id="tuning-plate-btn"
+          class="tuning-plate"
+          type="button"
+          title="Click to switch tuning or create a custom tuning"
+          aria-label="Select or customize guitar tuning"
+        >
+          <span class="tuning-plate-edit-hint" aria-hidden="true">✎</span>
+          <span class="tuning-plate-labels">
+            <span id="plate-category-text" class="plate-category">Standard Guitar</span>
+            <span id="plate-tuning-name" class="plate-name">Standard</span>
+          </span>
+        </button>
+
+        <!-- Ivory / Bone Guitar Nut -->
+        <div class="guitar-nut" id="guitar-nut" aria-hidden="true"></div>
+
+        <!-- Rosewood Fretboard, Fret Wire, Pearl Inlay, Vibrating Strings Canvas & Note Pills -->
+        <div class="fretboard" id="fretboard">
+          <!-- Nickel-Silver 1st Fret Wire -->
+          <div class="fret-wire" aria-hidden="true"></div>
+          <!-- Mother-of-Pearl Inlay Dot -->
+          <div class="fret-inlay-dot" aria-hidden="true"></div>
+
+          <!-- High-DPI Canvas rendering plain steel & wound bronze strings + pluck vibration -->
+          <canvas id="strings-canvas" class="strings-canvas"></canvas>
+
+          <!-- Translucent Rounded String Note Pills (E4, B3, G3, D3, A2, E2, or custom tuning strings) -->
+          <div id="string-pills-layer" class="string-pills-layer" role="group" aria-label="Tuning strings"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM TUNING STUDIO & SETTINGS MODAL                                 -->
+  <!-- ===================================================================== -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <header class="modal-header">
+        <div>
+          <h2 id="modal-title" class="modal-title">Tunings &amp; Calibration</h2>
+          <p class="modal-subtitle">Choose a preset, build a custom tuning, or calibrate A4</p>
+        </div>
+        <button id="modal-close-btn" class="modal-close-btn" type="button" aria-label="Close modal">&times;</button>
+      </header>
+
+      <!-- Modal Tabs -->
+      <nav class="modal-tabs" role="tablist">
+        <button class="modal-tab active" data-tab="presets" role="tab" aria-selected="true" type="button">Preset &amp; Saved Tunings</button>
+        <button class="modal-tab" data-tab="custom" role="tab" aria-selected="false" type="button">Custom Tuning Builder</button>
+        <button class="modal-tab" data-tab="calibration" role="tab" aria-selected="false" type="button">Audio &amp; Calibration</button>
+      </nav>
+
+      <div class="modal-body">
+        <!-- TAB 1: PRESET & SAVED CUSTOM TUNINGS -->
+        <section id="tab-presets" class="tab-pane active" role="tabpanel">
+          <div class="preset-header-actions">
+            <button id="new-custom-from-current-btn" class="accent-btn" type="button">
+              + Customize Current Tuning
+            </button>
+            <button id="share-tuning-btn" class="secondary-btn" type="button" title="Copy shareable URL for active tuning">
+              Copy Share Link
+            </button>
+          </div>
+          <div id="tunings-list-container" class="tunings-list-container"></div>
+        </section>
+
+        <!-- TAB 2: CUSTOM TUNING BUILDER -->
+        <section id="tab-custom" class="tab-pane hidden" role="tabpanel">
+          <div class="builder-form">
+            <div class="form-grid-2">
+              <label class="field-label">
+                <span>Tuning Name</span>
+                <input id="custom-name-input" class="text-input" type="text" maxlength="26" placeholder="e.g. Midwest FACGCE" />
+              </label>
+              <label class="field-label">
+                <span>Instrument / Subtitle</span>
+                <input id="custom-category-input" class="text-input" type="text" maxlength="26" placeholder="e.g. Custom Guitar" value="Custom Guitar" />
+              </label>
+            </div>
+
+            <!-- Quick Shorthand Parser + String Count -->
+            <div class="shorthand-box">
+              <div class="shorthand-top">
+                <label class="field-label shorthand-input-wrap">
+                  <span>Quick Notation (low &rarr; high, e.g. <code>D2 A2 D3 F#3 A3 D4</code> or <code>FACGCE</code>)</span>
+                  <div class="shorthand-row">
+                    <input id="custom-shorthand-input" class="text-input" type="text" placeholder="E2 A2 D3 G3 B3 E4" />
+                    <button id="apply-shorthand-btn" class="secondary-btn" type="button">Apply</button>
+                  </div>
+                </label>
+              </div>
+              <div class="string-count-row">
+                <span class="field-caption">Strings:</span>
+                <div id="string-count-btns" class="segmented-btns" role="group" aria-label="Number of strings">
+                  <button type="button" data-count="4">4</button>
+                  <button type="button" data-count="5">5</button>
+                  <button type="button" data-count="6" class="active">6</button>
+                  <button type="button" data-count="7">7</button>
+                  <button type="button" data-count="8">8</button>
+                </div>
+                <button id="strum-preview-btn" class="secondary-btn strum-btn" type="button">
+                  ♪ Strum Chord
+                </button>
+              </div>
+            </div>
+
+            <!-- Per-String Interactive Editors (Low to High or High to Low clearly labeled) -->
+            <div id="custom-strings-editor" class="custom-strings-editor"></div>
+
+            <p id="custom-builder-error" class="form-error hidden"></p>
+
+            <div class="builder-footer">
+              <button id="save-custom-tuning-btn" class="accent-btn" type="button">Save &amp; Activate Tuning</button>
+              <button id="apply-temp-tuning-btn" class="secondary-btn" type="button">Use Without Saving</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: AUDIO & CALIBRATION -->
+        <section id="tab-calibration" class="tab-pane hidden" role="tabpanel">
+          <div class="calib-card">
+            <div class="calib-row">
+              <div>
+                <div class="calib-title">Concert Pitch Reference (A<sub>4</sub>)</div>
+                <div class="calib-desc">Standard concert pitch is 440 Hz (range 415–466 Hz)</div>
+              </div>
+              <div class="calib-stepper">
+                <button id="a4-dec-btn" class="step-btn" type="button" aria-label="Decrease A4">−</button>
+                <span id="a4-val-display" class="calib-value">440 Hz</span>
+                <button id="a4-inc-btn" class="step-btn" type="button" aria-label="Increase A4">+</button>
+              </div>
+            </div>
+            <input id="a4-slider" class="range-slider" type="range" min="415" max="466" step="1" value="440" />
+            <div class="calib-presets">
+              <button type="button" class="chip-btn" data-a4="415">415 Hz (Baroque)</button>
+              <button type="button" class="chip-btn" data-a4="432">432 Hz</button>
+              <button type="button" class="chip-btn active" data-a4="440">440 Hz (Standard)</button>
+              <button type="button" class="chip-btn" data-a4="442">442 Hz (Orchestral)</button>
+            </div>
+          </div>
+
+          <div class="calib-card">
+            <div class="calib-row">
+              <div>
+                <div class="calib-title">Accidental Notation</div>
+                <div class="calib-desc">Display sharps (♯) or flats (♭) on LCD &amp; Note Wheel</div>
+              </div>
+              <div class="segmented-btns" id="accidental-toggle">
+                <button type="button" data-acc="sharp" class="active">Sharps (♯)</button>
+                <button type="button" data-acc="flat">Flats (♭)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="calib-card">
+            <div class="calib-row">
+              <div>
+                <div class="calib-title">Reference String Pluck Sound</div>
+                <div class="calib-desc">Play synthesized guitar string tone when clicking fretboard strings</div>
+              </div>
+              <label class="toggle-switch">
+                <input id="tone-enabled-toggle" type="checkbox" checked />
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="calib-card">
+            <div class="calib-row">
+              <div>
+                <div class="calib-title">Microphone Noise Gate</div>
+                <div class="calib-desc">Increase in noisy rooms; lower for quiet acoustic sustain</div>
+              </div>
+              <span id="gate-val-display" class="calib-value">Normal</span>
+            </div>
+            <input id="gate-slider" class="range-slider" type="range" min="1" max="5" step="1" value="2" />
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
